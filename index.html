@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>VENOM X - Pro Economy</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #111;
+            font-family: 'Rajdhani', sans-serif;
+            user-select: none;
+            touch-action: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        canvas {
+            display: block;
+            background-color: #222;
+            position: absolute;
+            top: 0; left: 0;
+            z-index: 1;
+        }
+        
+        /* ARAYÜZ KATMANLARI */
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 100;
+            transition: opacity 0.3s;
+        }
+        
+        h1 { 
+            font-family: 'Orbitron', sans-serif; font-size: 45px; margin: 10px 0; 
+            color: #00ff00; text-shadow: 0 0 15px #00ff00; font-style: italic; 
+            letter-spacing: 2px; text-align: center;
+        }
+
+        /* HUD */
+        .hud {
+            position: absolute; top: 15px; left: 15px; color: white;
+            font-size: 20px; font-weight: bold; z-index: 50;
+            text-shadow: 1px 1px 2px #000; background: rgba(0,0,0,0.6);
+            padding: 8px 15px; border-radius: 8px; border-left: 4px solid #00ff00;
+            pointer-events: none;
+        }
+
+        /* MARKET */
+        .shop-wrapper {
+            width: 90%; max-width: 800px; background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px; padding: 10px; border: 1px solid #333;
+            margin: 10px 0; display: flex; flex-direction: column; align-items: center;
+            flex: 1; max-height: 35vh; min-height: 200px;
+        }
+        .shop-container {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+            gap: 10px; width: 100%; overflow-y: auto; padding: 5px; touch-action: pan-y;
+        }
+
+        /* Renk Kartları */
+        .color-card {
+            background: rgba(0,0,0,0.4); padding: 8px 4px; border-radius: 10px;
+            text-align: center; cursor: pointer; border: 1px solid #444;
+            transition: all 0.2s; position: relative;
+        }
+        .color-card.selected { border: 2px solid white; box-shadow: 0 0 10px white; background: rgba(255,255,255,0.15); }
+        .color-card.locked { opacity: 0.5; filter: grayscale(0.8); }
+        .color-circle { width: 30px; height: 30px; border-radius: 50%; margin: 0 auto 5px; box-shadow: 0 0 8px currentColor; }
+        .price-tag { font-size: 10px; color: #ccc; font-weight: bold; display: block; }
+        .lock-icon { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 18px; text-shadow: 0 0 5px black; }
+
+        /* BUTONLAR */
+        button.main-btn {
+            font-family: 'Orbitron', sans-serif; background: #00ff00; color: black; border: none;
+            padding: 15px 50px; font-size: 22px; margin: 10px; cursor: pointer; 
+            border-radius: 50px; font-weight: 900; box-shadow: 0 0 20px #00ff00; 
+            transition: transform 0.1s; text-transform: uppercase;
+        }
+        button.main-btn:active { transform: scale(0.95); }
+
+        /* REVIVE BUTONU */
+        .revive-card {
+            background: linear-gradient(45deg, #ff9800, #ff5722);
+            border: 3px solid white;
+            border-radius: 20px;
+            padding: 20px;
+            width: 80%;
+            max-width: 300px;
+            text-align: center;
+            margin-bottom: 20px;
+            cursor: pointer;
+            box-shadow: 0 0 30px rgba(255, 87, 34, 0.6);
+            animation: pulse 1.5s infinite;
+        }
+        .revive-card:active { transform: scale(0.95); }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .coin-display {
+            font-size: 20px; color: #f1c40f; background: rgba(241, 196, 15, 0.15); 
+            padding: 8px 20px; border-radius: 20px; border: 1px solid #f1c40f;
+            display: flex; align-items: center; gap: 10px; margin-top: 5px; font-weight: bold;
+        }
+        .add-coin-btn {
+            background: #f1c40f; color: black; border: none; width: 30px; height: 30px; 
+            border-radius: 50%; font-size: 20px; font-weight: bold; cursor: pointer;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        #pauseBtn {
+            position: absolute; top: 15px; right: 15px; color: #00ff00; 
+            font-size: 24px; font-weight: bold; z-index: 50; cursor: pointer;
+            background: rgba(0,0,0,0.6); width: 45px; height: 45px; border: 2px solid #00ff00; 
+            border-radius: 50%; display: flex; justify-content: center; align-items: center;
+        }
+        
+        #motivationPopup {
+            font-family: 'Orbitron', sans-serif; position: absolute; top: 25%; left: 50%; 
+            transform: translate(-50%, -50%) scale(0); font-size: 40px; font-weight: 900; 
+            color: #f1c40f; text-shadow: 0 0 10px #f1c40f; pointer-events: none; 
+            z-index: 60; opacity: 0; transition: all 0.3s; white-space: nowrap;
+        }
+        .pop-in { transform: translate(-50%, -50%) scale(1) !important; opacity: 1 !important; }
+        .hidden { display: none !important; }
+
+        #bankScreen { z-index: 150; background: rgba(0, 0, 0, 0.98); }
+        #adOverlay { z-index: 200; background: black; text-align: center; }
+        .loader {
+            border: 5px solid #f3f3f3; border-top: 5px solid #3498db;
+            border-radius: 50%; width: 50px; height: 50px;
+            animation: spin 1s linear infinite; margin: 20px auto;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .control-hint {
+            position: absolute; bottom: 20px; width: 100%; text-align: center;
+            color: rgba(255,255,255,0.4); font-size: 12px; pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="gameHUD" class="hud hidden">
+        SKOR: <span id="scoreEl">0</span><br>
+        <span style="font-size:14px; color:#aaa;">EN İYİ: <span id="bestScoreEl">0</span></span>
+    </div>
+
+    <div id="pauseBtn" class="hidden" onclick="togglePause()">||</div>
+    <div id="motivationPopup">HARİKA!</div>
+    <div id="controlHint" class="control-hint hidden">Yön Tuşları veya W-A-S-D</div>
+
+    <div id="mainMenu" class="overlay">
+        <h1 id="mainTitle">VENOM X</h1>
+        
+        <div class="coin-display">
+            <span id="totalCoins">0</span> SNK
+            <button class="add-coin-btn" onclick="openBank(null)">+</button>
+        </div>
+
+        <div class="shop-wrapper">
+            <div style="text-align:center; color:#888; font-size:12px; margin-bottom:5px; letter-spacing: 1px;">MARKET</div>
+            <div class="shop-container" id="colorShop"></div>
+        </div>
+
+        <button class="main-btn" id="startBtn" onclick="startGame()">OYUNA BAŞLA</button>
+    </div>
+
+    <div id="bankScreen" class="overlay hidden">
+        <h2 style="color: #f1c40f; font-family: 'Orbitron'; font-size: 30px;">SNK KAZAN</h2>
+        <p id="bankMessage" style="color:#ccc; text-align:center; padding:0 20px; font-size:16px;">Reklam izle, SNK kazan!</p>
+        
+        <div onclick="watchAd('coins')" style="background: #e74c3c; padding: 15px; border-radius: 15px; text-align: center; width: 180px; border: 2px solid white; cursor: pointer; margin-top:20px;">
+            <div style="font-size: 35px;">📺</div>
+            <div style="font-weight:bold; margin-top:5px;">REKLAM İZLE</div>
+            <div style="color:#f1c40f; font-weight:900; font-size:20px;">+5 SNK</div>
+        </div>
+
+        <button class="main-btn" onclick="closeBank()" style="background:transparent; border:2px solid white; color:white; margin-top:30px; font-size:16px;">GERİ DÖN</button>
+    </div>
+
+    <div id="adOverlay" class="overlay hidden">
+        <h2 style="font-family: 'Orbitron';">REKLAM...</h2>
+        <div class="loader"></div>
+    </div>
+
+    <div id="gameOverScreen" class="overlay hidden">
+        <h1 style="color: #ff0000; text-shadow: 0 0 20px red; font-size:40px;">OYUN BİTTİ</h1>
+        <h2 id="deathMsg" style="color: #ccc; margin-bottom: 10px; font-size:18px;"></h2>
+        
+        <div class="revive-card" onclick="watchAd('revive')">
+            <div style="font-size: 30px;">❤️</div>
+            <div style="font-weight:900; font-size:20px; color:white;">DEVAM ET</div>
+            <div style="font-size:12px; color:#eee;">Reklam İzle</div>
+        </div>
+
+        <div class="coin-display" style="margin-bottom: 10px; background: rgba(255,0,0,0.1); border-color: #e74c3c; font-size:16px;">
+            KAZANÇ: +<span id="earnedCoins">0</span> SNK
+        </div>
+        
+        <button class="main-btn" onclick="startGame()" style="font-size:16px; padding:10px 30px;">BAŞTAN BAŞLA</button>
+        <button class="main-btn" onclick="showMainMenu()" style="background:transparent; border:2px solid white; color:white; font-size:14px; padding:8px 20px; margin:5px;">MENÜ</button>
+    </div>
+
+    <div id="pauseScreen" class="overlay hidden">
+        <h1 style="color:white;">DURAKLATILDI</h1>
+        <button class="main-btn" onclick="togglePause()">DEVAM ET</button>
+        <button class="main-btn" onclick="showMainMenu()" style="background:transparent; border:2px solid white; color:white; font-size:16px;">MENÜ</button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        const CONSTANT_SPEED = 4.5; 
+        const MAX_FOODS = 10;
+        const STORAGE_KEY = 'VenomX_Pro_Prices_V1';
+        const AD_REWARD = 5; 
+
+        // --- GÜNCELLENMİŞ PAHALI FİYAT LİSTESİ ---
+        const SHOP_ITEMS = [
+            { id: 'green', hue: 120, cost: 0 },
+            { id: 'blue', hue: 200, cost: 200 },
+            { id: 'red', hue: 0, cost: 500 },
+            { id: 'purple', hue: 280, cost: 1000 },
+            { id: 'gold', hue: 45, cost: 2000 },
+            { id: 'cyan', hue: 180, cost: 3000 },
+            { id: 'pink', hue: 300, cost: 4000 },
+            { id: 'white', hue: 0, saturation: 0, lightness: 100, cost: 5000 },
+            { id: 'orange', hue: 30, cost: 6000 },
+            { id: 'teal', hue: 160, cost: 7500 },
+            { id: 'lime', hue: 80, cost: 9000 },
+            { id: 'indigo', hue: 260, cost: 10000 },
+            { id: 'magenta', hue: 315, cost: 12000 },
+            { id: 'coral', hue: 16, cost: 15000 },
+            { id: 'gray', hue: 0, saturation: 0, lightness: 60, cost: 20000 },
+            { id: 'bronze', hue: 30, saturation: 60, lightness: 40, cost: 25000 },
+            { id: 'silver', hue: 200, saturation: 10, lightness: 70, cost: 30000 },
+            { id: 'platinum', hue: 220, saturation: 5, lightness: 80, cost: 40000 },
+            { id: 'diamond', hue: 180, saturation: 15, lightness: 90, cost: 50000 },
+            { id: 'crimson', hue: 348, cost: 75000 },
+            { id: 'dark', hue: 240, saturation: 20, lightness: 20, cost: 100000 }
+        ];
+
+        let playerData = { bestScore: 0, coins: 0, unlockedSkins: ['green'], selectedSkin: 'green' };
+        let gameRunning = false;
+        let isPaused = false;
+        let score = 0;
+        let targetAngle = 0;
+        let snake = { x: 0, y: 0, size: 15, angle: 0, body: [] };
+        let foods = [];
+        let selectedHue = 120;
+        let selectedSaturation = 100;
+        let selectedLightness = 50;
+
+        const els = {
+            mainMenu: document.getElementById('mainMenu'),
+            gameOver: document.getElementById('gameOverScreen'),
+            hud: document.getElementById('gameHUD'),
+            pauseBtn: document.getElementById('pauseBtn'),
+            shop: document.getElementById('colorShop'),
+            coins: document.getElementById('totalCoins'),
+            bankScreen: document.getElementById('bankScreen'),
+            bankMsg: document.getElementById('bankMessage'),
+            adOverlay: document.getElementById('adOverlay'),
+            pauseScreen: document.getElementById('pauseScreen'),
+            score: document.getElementById('scoreEl'),
+            best: document.getElementById('bestScoreEl'),
+            deathMsg: document.getElementById('deathMsg'),
+            earned: document.getElementById('earnedCoins'),
+            motivation: document.getElementById('motivationPopup'),
+            mainTitle: document.getElementById('mainTitle'),
+            controlHint: document.getElementById('controlHint')
+        };
+
+        function loadData() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) playerData = { ...playerData, ...JSON.parse(saved) };
+                if(!Array.isArray(playerData.unlockedSkins)) playerData.unlockedSkins = ['green'];
+            } catch(e) { localStorage.removeItem(STORAGE_KEY); }
+            updateUI();
+            renderShop();
+        }
+
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(playerData));
+            updateUI();
+        }
+
+        function updateUI() {
+            els.coins.innerText = Math.floor(playerData.coins);
+            els.best.innerText = playerData.bestScore;
+            
+            const skin = SHOP_ITEMS.find(i => i.id === playerData.selectedSkin) || SHOP_ITEMS[0];
+            selectedHue = skin.hue;
+            selectedSaturation = skin.saturation !== undefined ? skin.saturation : 100;
+            selectedLightness = skin.lightness !== undefined ? skin.lightness : 50;
+
+            const color = `hsl(${selectedHue}, ${selectedSaturation}%, ${selectedLightness}%)`;
+            els.mainTitle.style.color = color;
+            els.mainTitle.style.textShadow = `0 0 15px ${color}`;
+            els.hud.style.borderLeftColor = color;
+        }
+
+        function renderShop() {
+            els.shop.innerHTML = '';
+            SHOP_ITEMS.forEach(item => {
+                const isUnlocked = playerData.unlockedSkins.includes(item.id);
+                const isSelected = playerData.selectedSkin === item.id;
+                const s = item.saturation !== undefined ? item.saturation : 100;
+                const l = item.lightness !== undefined ? item.lightness : 50;
+                const color = `hsl(${item.hue}, ${s}%, ${l}%)`;
+
+                const div = document.createElement('div');
+                div.className = `color-card ${isSelected ? 'selected' : ''} ${!isUnlocked ? 'locked' : ''}`;
+                
+                // Para formatlama (örn: 1000 -> 1K)
+                let costText = item.cost;
+                if(item.cost >= 1000) costText = (item.cost / 1000) + 'K';
+
+                div.innerHTML = `
+                    <div class="color-circle" style="background:${color}; box-shadow:0 0 5px ${color}"></div>
+                    <div class="price-tag" style="color:${isUnlocked ? color : '#999'}">
+                        ${isUnlocked ? (isSelected ? 'SEÇİLDİ' : 'SEÇ') : costText}
+                    </div>
+                    ${!isUnlocked ? '<div class="lock-icon">🔒</div>' : ''}
+                `;
+                div.onclick = () => handleShopClick(item);
+                els.shop.appendChild(div);
+            });
+        }
+
+        function handleShopClick(item) {
+            if (playerData.unlockedSkins.includes(item.id)) {
+                playerData.selectedSkin = item.id;
+                saveData();
+                renderShop();
+            } else {
+                if (playerData.coins >= item.cost) {
+                    if(confirm(`${item.cost} SNK ödeyerek bu rengi aç?`)) {
+                        playerData.coins -= item.cost;
+                        playerData.unlockedSkins.push(item.id);
+                        playerData.selectedSkin = item.id;
+                        saveData();
+                        renderShop();
+                    }
+                } else {
+                    openBank(item);
+                }
+            }
+        }
+
+        function openBank(item) {
+            els.bankScreen.classList.remove('hidden');
+            if(item) {
+                const need = item.cost - Math.floor(playerData.coins);
+                els.bankMsg.innerText = `Yetersiz Bakiye! ${need} SNK daha lazım.`;
+            } else {
+                els.bankMsg.innerText = "Reklam izle, SNK kazan!";
+            }
+        }
+
+        function closeBank() { els.bankScreen.classList.add('hidden'); }
+
+        function watchAd(type) {
+            els.adOverlay.classList.remove('hidden');
+            setTimeout(() => {
+                els.adOverlay.classList.add('hidden');
+                
+                if (type === 'coins') {
+                    playerData.coins += AD_REWARD;
+                    saveData();
+                    alert("5 SNK Kazandın!");
+                    closeBank();
+                } else if (type === 'revive') {
+                    respawnSnake();
+                }
+            }, 3000);
+        }
+
+        function respawnSnake() {
+            els.gameOver.classList.add('hidden');
+            els.hud.classList.remove('hidden');
+            els.pauseBtn.classList.remove('hidden');
+            
+            snake.x = canvas.width / 2;
+            snake.y = canvas.height / 2;
+            snake.angle = 0;
+            targetAngle = 0;
+            
+            snake.body = [];
+            let currentLength = 20 + (score / 2);
+            for(let i=0; i<currentLength; i++) {
+                snake.body.push({ x: snake.x - (i*5), y: snake.y });
+            }
+            
+            gameRunning = true;
+            isPaused = false;
+            loop();
+        }
+
+        function startGame() {
+            els.mainMenu.classList.add('hidden');
+            els.gameOver.classList.add('hidden');
+            els.pauseScreen.classList.add('hidden');
+            els.hud.classList.remove('hidden');
+            els.pauseBtn.classList.remove('hidden');
+            els.controlHint.classList.remove('hidden');
+
+            const isMobile = 'ontouchstart' in window;
+            els.controlHint.innerText = isMobile ? "Parmağını Kaydırarak Yönlendir" : "W-A-S-D veya Yön Tuşları";
+            setTimeout(() => els.controlHint.classList.add('hidden'), 3000);
+
+            score = 0;
+            els.score.innerText = "0";
+            isPaused = false;
+
+            snake.x = canvas.width / 2;
+            snake.y = canvas.height / 2;
+            snake.angle = 0;
+            targetAngle = 0;
+            snake.body = [];
+            for(let i=0; i<20; i++) snake.body.push({x: snake.x - (i*5), y: snake.y});
+
+            foods = [];
+            for(let i=0; i<MAX_FOODS; i++) spawnFood();
+
+            gameRunning = true;
+            loop();
+        }
+
+        function handleGameOver(reason) {
+            gameRunning = false;
+            const earned = Math.floor(score * 0.10);
+            playerData.coins += earned;
+            if (score > playerData.bestScore) playerData.bestScore = score;
+            saveData();
+
+            els.deathMsg.innerText = reason;
+            els.earned.innerText = earned;
+            
+            els.hud.classList.add('hidden');
+            els.pauseBtn.classList.add('hidden');
+            
+            els.gameOver.style.zIndex = "100";
+            els.gameOver.classList.remove('hidden');
+        }
+
+        function showMainMenu() {
+            gameRunning = false;
+            isPaused = false;
+            els.gameOver.classList.add('hidden');
+            els.pauseScreen.classList.add('hidden');
+            els.hud.classList.add('hidden');
+            els.pauseBtn.classList.add('hidden');
+            els.mainMenu.classList.remove('hidden');
+            renderShop();
+            updateUI();
+        }
+
+        function togglePause() {
+            if(!gameRunning) return;
+            isPaused = !isPaused;
+            if(isPaused) els.pauseScreen.classList.remove('hidden');
+            else {
+                els.pauseScreen.classList.add('hidden');
+                loop();
+            }
+        }
+
+        function spawnFood() {
+            foods.push({
+                x: Math.random() * (canvas.width - 20) + 10,
+                y: Math.random() * (canvas.height - 20) + 10,
+                size: 8 + Math.random() * 4,
+                color: `hsl(${Math.random() * 360}, 100%, 50%)`
+            });
+        }
+
+        let touchStartX = 0, touchStartY = 0;
+        document.addEventListener('touchstart', e => {
+            touchStartX = e.changedTouches[0].screenX;
+            touchStartY = e.changedTouches[0].screenY;
+        }, {passive: false});
+
+        document.addEventListener('touchmove', e => {
+            if(!gameRunning || isPaused) return;
+            e.preventDefault();
+            let touchEndX = e.changedTouches[0].screenX;
+            let touchEndY = e.changedTouches[0].screenY;
+            let dx = touchEndX - touchStartX;
+            let dy = touchEndY - touchStartY;
+
+            if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
+
+            if (Math.abs(dx) > Math.abs(dy)) {
+                targetAngle = dx > 0 ? 0 : Math.PI;
+            } else {
+                targetAngle = dy > 0 ? Math.PI / 2 : -Math.PI / 2;
+            }
+        }, {passive: false});
+
+        document.addEventListener('keydown', e => {
+            if(!gameRunning || isPaused) return;
+            switch(e.key.toLowerCase()) {
+                case 'arrowright': case 'd': targetAngle = 0; break;
+                case 'arrowdown': case 's': targetAngle = Math.PI/2; break;
+                case 'arrowleft': case 'a': targetAngle = Math.PI; break;
+                case 'arrowup': case 'w': targetAngle = -Math.PI/2; break;
+            }
+        });
+
+        function update() {
+            if (!gameRunning || isPaused) return;
+
+            let diff = targetAngle - snake.angle;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            snake.angle += diff * 0.2;
+
+            snake.x += Math.cos(snake.angle) * CONSTANT_SPEED;
+            snake.y += Math.sin(snake.angle) * CONSTANT_SPEED;
+
+            snake.body.unshift({x: snake.x, y: snake.y});
+            let targetLen = 20 + (score / 2);
+            while (snake.body.length > targetLen) snake.body.pop();
+
+            for(let i=30; i<snake.body.length; i++) {
+                if(Math.hypot(snake.x - snake.body[i].x, snake.y - snake.body[i].y) < snake.size) {
+                    handleGameOver("KENDİNİ ISIRDIN!"); return;
+                }
+            }
+            if(snake.x < 0 || snake.x > canvas.width || snake.y < 0 || snake.y > canvas.height) {
+                handleGameOver("DUVARA ÇARPTIN!"); return;
+            }
+
+            for(let i=foods.length-1; i>=0; i--) {
+                let f = foods[i];
+                if(Math.hypot(snake.x - f.x, snake.y - f.y) < snake.size + f.size) {
+                    foods.splice(i, 1);
+                    score += 10;
+                    els.score.innerText = score;
+                    spawnFood();
+                    if(score > 0 && score % 100 === 0) {
+                        els.motivation.classList.add('pop-in');
+                        setTimeout(()=>els.motivation.classList.remove('pop-in'), 1500);
+                    }
+                }
+            }
+        }
+
+        function draw() {
+            ctx.fillStyle = '#222';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = '#333'; ctx.lineWidth = 1;
+            for(let i=0; i<canvas.width; i+=40) { ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,canvas.height); ctx.stroke(); }
+            for(let i=0; i<canvas.height; i+=40) { ctx.beginPath(); ctx.moveTo(0,i); ctx.lineTo(canvas.width,i); ctx.stroke(); }
+
+            foods.forEach(f => {
+                ctx.beginPath(); ctx.arc(f.x, f.y, f.size, 0, Math.PI*2);
+                ctx.fillStyle = f.color; 
+                ctx.shadowBlur = 10; ctx.shadowColor = f.color;
+                ctx.fill(); ctx.shadowBlur = 0;
+            });
+
+            if(gameRunning) {
+                ctx.lineCap = 'round';
+                for(let i=0; i<snake.body.length; i+=2) {
+                    let p = snake.body[i];
+                    let size = snake.size * (0.7 + 0.3 * (1 - i/snake.body.length));
+                    const s = selectedSaturation;
+                    const l = selectedLightness;
+                    ctx.beginPath(); ctx.arc(p.x, p.y, size, 0, Math.PI*2);
+                    ctx.fillStyle = `hsl(${selectedHue + (i*1)}, ${s}%, ${l}%)`;
+                    ctx.fill();
+                }
+                ctx.save();
+                ctx.translate(snake.x, snake.y);
+                ctx.rotate(snake.angle);
+                let hc = `hsl(${selectedHue}, ${selectedSaturation}%, ${selectedLightness}%)`;
+                ctx.fillStyle = hc; ctx.shadowBlur = 15; ctx.shadowColor = hc;
+                ctx.beginPath(); ctx.arc(0,0, snake.size, 0, Math.PI*2); ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = 'white';
+                ctx.beginPath(); ctx.arc(4,-4,4,0,Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(4,4,4,0,Math.PI*2); ctx.fill();
+                ctx.fillStyle = 'black';
+                ctx.beginPath(); ctx.arc(6,-4,2,0,Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(6,4,2,0,Math.PI*2); ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function loop() {
+            if(gameRunning && !isPaused) { update(); draw(); requestAnimationFrame(loop); }
+            else if(isPaused) draw();
+        }
+        
+        loadData();
+    </script>
+</body>
+</html>
